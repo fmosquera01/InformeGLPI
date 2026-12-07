@@ -759,12 +759,14 @@ final class ReportTab extends CommonGLPI
     private static function renderEvidenceGallery(int $reportId): void
     {
         global $DB;
+        $report = new Report();
+        $cycle = $report->getFromDB($reportId) ? max(1, (int) ($report->fields['current_cycle'] ?? 1)) : 1;
 
         $rows = [];
         foreach ($DB->request([
             'SELECT' => ['id', 'original_name', 'date_creation', 'caption'],
             'FROM' => 'glpi_plugin_informeglopi_evidences',
-            'WHERE' => ['reports_id' => $reportId],
+            'WHERE' => ['reports_id' => $reportId, 'cycle_number' => $cycle],
             'ORDER' => ['date_creation ASC', 'id ASC'],
         ]) as $row) {
             $rows[] = $row;
@@ -965,7 +967,7 @@ final class ReportTab extends CommonGLPI
         foreach ($DB->request([
             'SELECT' => ['id', 'original_name', 'caption'],
             'FROM' => 'glpi_plugin_informeglopi_evidences',
-            'WHERE' => ['reports_id' => $reportId],
+            'WHERE' => ['reports_id' => $reportId, 'cycle_number' => max(1, (int) ($report->fields['current_cycle'] ?? 1))],
             'ORDER' => ['id ASC'],
         ]) as $evidenceRow) {
             $evidenceRows[] = $evidenceRow;
