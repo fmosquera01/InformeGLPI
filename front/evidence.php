@@ -18,7 +18,7 @@ if ($evidenceId < 1) {
 global $DB;
 $evidence = null;
 foreach ($DB->request([
-    'SELECT' => ['id', 'reports_id', 'mime_type', 'file_path', 'original_name'],
+    'SELECT' => ['id', 'reports_id', 'cycle_number', 'mime_type', 'file_path', 'original_name'],
     'FROM' => 'glpi_plugin_informeglopi_evidences',
     'WHERE' => ['id' => $evidenceId],
     'LIMIT' => 1,
@@ -32,6 +32,9 @@ if (!$evidence) {
 
 $report = new Report();
 if (!$report->getFromDB((int) $evidence['reports_id'])) {
+    Html::displayNotFoundError();
+}
+if ((int) ($evidence['cycle_number'] ?? 1) !== max(1, (int) ($report->fields['current_cycle'] ?? 1))) {
     Html::displayNotFoundError();
 }
 if (!Session::haveAccessToEntity(
