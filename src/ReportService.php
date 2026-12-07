@@ -354,6 +354,25 @@ final class ReportService
             'subject' => $subject,
         ];
 
+        if ($currentStatus === 'returned_for_correction'
+            && !((string) ($report->fields['itemtype'] ?? '') === 'ManualCellphone' && (int) ($report->fields['items_id'] ?? -1) === 0)) {
+            $itemtype = (string) $report->fields['itemtype'];
+            if (!class_exists($itemtype)) {
+                throw new RuntimeException(__('No se puede actualizar el snapshot porque la clase del activo ya no está disponible.', 'informeglpi'));
+            }
+            $item = new $itemtype();
+            if (!$item->getFromDB((int) $report->fields['items_id'])) {
+                throw new RuntimeException(__('El activo ya no existe en GLPI; no se puede reiniciar el informe con datos incompletos.', 'informeglpi'));
+            }
+            $oldSnapshot = json_decode((string) ($report->fields['asset_snapshot'] ?? '{}'), true);
+            $newSnapshot = AssetSnapshotBuilder::build($item);
+            $updates['asset_snapshot'] = json_encode($newSnapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $changes['asset_snapshot'] = [
+                'before' => is_array($oldSnapshot['fields'] ?? null) ? $oldSnapshot['fields'] : [],
+                'after' => is_array($newSnapshot['fields'] ?? null) ? $newSnapshot['fields'] : [],
+            ];
+        }
+
         if (($report->fields['itemtype'] ?? '') === 'ManualCellphone' && (int) ($report->fields['items_id'] ?? -1) === 0) {
             $manual = is_array($input['manual_asset'] ?? null) ? $input['manual_asset'] : [];
             $imei = trim((string) ($manual['serial'] ?? ''));
@@ -584,6 +603,7 @@ final class ReportService
             try {
                 $DB->insert('glpi_plugin_informeglopi_evidences', [
                     'reports_id' => $reportId,
+                    'cycle_number' => max(1, (int) ($report->fields['current_cycle'] ?? 1)),
                     'category' => 'general',
                     'original_name' => mb_substr(basename((string) $originalName), 0, 255),
                     'mime_type' => $mime,
