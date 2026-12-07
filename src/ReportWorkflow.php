@@ -71,7 +71,7 @@ final class ReportWorkflow
         if ($type === 'technical' && $DB->request([
             'SELECT' => ['id'],
             'FROM' => 'glpi_plugin_informeglopi_evidences',
-            'WHERE' => ['reports_id' => $reportId],
+            'WHERE' => ['reports_id' => $reportId, 'cycle_number' => $cycle],
             'LIMIT' => 1,
         ])->count() === 0) {
             throw new RuntimeException(__('Debe adjuntar al menos una fotografía del equipo antes de firmar y enviar el informe.', 'informeglpi'));
