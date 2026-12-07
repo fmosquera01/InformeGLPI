@@ -35,6 +35,7 @@ final class ReportWorkflow
         }
         $userId = (int) Session::getLoginUserID();
         $status = (string) $report->fields['status'];
+        $cycle = max(1, (int) ($report->fields['current_cycle'] ?? 1));
         if ($type === 'technical') {
             if ($status !== 'draft' || $userId !== (int) $report->fields['prepared_by_users_id']) {
                 throw new RuntimeException(__('Sólo el técnico asignado puede firmar un informe en preparación.', 'informeglpi'));
@@ -104,29 +105,15 @@ final class ReportWorkflow
 
         $DB->beginTransaction();
         try {
-            $existingId = 0;
-            foreach ($DB->request([
-                'SELECT' => ['id'],
-                'FROM' => 'glpi_plugin_informeglopi_signatures',
-                'WHERE' => ['reports_id' => $reportId, 'signature_type' => $type],
-                'LIMIT' => 1,
-            ]) as $row) {
-                $existingId = (int) $row['id'];
-                break;
-            }
-            $values = [
+            $DB->insert('glpi_plugin_informeglopi_signatures', [
+                'reports_id' => $reportId,
+                'signature_type' => $type,
+                'cycle_number' => $cycle,
                 'users_id' => $userId,
                 'signature_path' => $relativePath,
                 'signature_sha256' => $hash,
                 'signed_at' => $signedAt,
-            ];
-            if ($existingId > 0) {
-                $DB->update('glpi_plugin_informeglopi_signatures', $values, ['id' => $existingId]);
-            } else {
-                $values['reports_id'] = $reportId;
-                $values['signature_type'] = $type;
-                $DB->insert('glpi_plugin_informeglopi_signatures', $values);
-            }
+            ]);
             $DB->update('glpi_plugin_informeglopi_reports', ['status' => $nextStatus], ['id' => $reportId, 'status' => $status]);
             $DB->insert('glpi_plugin_informeglopi_history', [
                 'reports_id' => $reportId,
@@ -135,6 +122,7 @@ final class ReportWorkflow
                 'new_status' => $nextStatus,
                 'changes_json' => json_encode([
                     'signature_type' => $type,
+                    'cycle_number' => $cycle,
                     'signature_sha256' => $hash,
                     'signed_at' => $signedAt,
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
@@ -185,13 +173,22 @@ final class ReportWorkflow
         }
         $DB->beginTransaction();
         try {
-            $DB->update('glpi_plugin_informeglopi_reports', ['status' => 'returned_for_correction'], ['id' => $reportId, 'status' => 'pending_supervisor_signature']);
+            $previousCycle = max(1, (int) ($report->fields['current_cycle'] ?? 1));
+            $nextCycle = $previousCycle + 1;
+            $DB->update('glpi_plugin_informeglopi_reports', [
+                'status' => 'returned_for_correction',
+                'current_cycle' => $nextCycle,
+                'pdf_path' => null,
+                'pdf_sha256' => null,
+                'finalized_at' => null,
+                'finalized_users_id' => null,
+            ], ['id' => $reportId, 'status' => 'pending_supervisor_signature', 'current_cycle' => $previousCycle]);
             $DB->insert('glpi_plugin_informeglopi_history', [
                 'reports_id' => $reportId,
                 'action' => 'returned',
                 'old_status' => 'pending_supervisor_signature',
                 'new_status' => 'returned_for_correction',
-                'changes_json' => null,
+                'changes_json' => json_encode(['invalidated_cycle' => $previousCycle, 'new_cycle' => $nextCycle], JSON_THROW_ON_ERROR),
                 'comment' => $comment,
                 'users_id' => $userId,
             ]);
