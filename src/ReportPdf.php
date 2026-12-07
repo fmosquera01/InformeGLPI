@@ -424,14 +424,14 @@ final class ReportPdf
             return '';
         };
         $isAssetDefinition = isset($snapshot['asset_definition']) || str_starts_with($itemType, 'Glpi\\CustomAsset\\');
-        $shortName = ($itemType !== '' && class_exists($itemType)) ? (new \\ReflectionClass($itemType))->getShortName() : '';
+        $shortName = ($itemType !== '' && class_exists($itemType)) ? (new \ReflectionClass($itemType))->getShortName() : '';
         $typeField = $isAssetDefinition ? 'assets_assettypes_id' : strtolower($shortName) . 'types_id';
         $assetType = $itemType === 'ManualCellphone' ? 'CELULAR' : $get($asset, [$typeField, 'TIPO']);
         if ($assetType !== '' && ctype_digit($assetType)) {
             $typeClass = $shortName . 'Type';
             $typeTable = $isAssetDefinition ? 'glpi_assets_assettypes' : (class_exists($typeClass) ? $typeClass::getTable() : '');
             if ($typeTable !== '') {
-                $resolvedType = (string) \\Dropdown::getDropdownName($typeTable, (int) $assetType);
+                $resolvedType = (string) \Dropdown::getDropdownName($typeTable, (int) $assetType);
                 if ($resolvedType !== '') $assetType = $resolvedType;
             }
         }
