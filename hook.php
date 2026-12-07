@@ -32,6 +32,7 @@ function plugin_informeglpi_install(): bool
             `entities_id` int unsigned NOT NULL DEFAULT 0,
             `is_recursive` tinyint NOT NULL DEFAULT 0,
             `status` varchar(40) NOT NULL DEFAULT 'draft',
+            `current_cycle` int unsigned NOT NULL DEFAULT 1,
             `damage_type` varchar(24) DEFAULT NULL,
             `asset_snapshot` longtext NOT NULL,
             `book_value` decimal(14,2) DEFAULT NULL,
@@ -80,18 +81,19 @@ function plugin_informeglpi_install(): bool
             `id` int unsigned NOT NULL AUTO_INCREMENT,
             `reports_id` int unsigned NOT NULL,
             `signature_type` varchar(24) NOT NULL,
+            `cycle_number` int unsigned NOT NULL DEFAULT 1,
             `users_id` int unsigned NOT NULL,
             `signature_path` varchar(500) NOT NULL,
             `signature_sha256` char(64) NOT NULL,
             `signed_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (`id`),
-            UNIQUE KEY `unicity_report_signature` (`reports_id`, `signature_type`),
             KEY `idx_signature_user_date` (`users_id`, `signed_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET={$charset} COLLATE={$collation}",
 
         'glpi_plugin_informeglopi_evidences' => "CREATE TABLE IF NOT EXISTS `glpi_plugin_informeglopi_evidences` (
             `id` int unsigned NOT NULL AUTO_INCREMENT,
             `reports_id` int unsigned NOT NULL,
+            `cycle_number` int unsigned NOT NULL DEFAULT 1,
             `category` varchar(40) NOT NULL DEFAULT 'general',
             `original_name` varchar(255) NOT NULL,
             `mime_type` varchar(100) NOT NULL,
@@ -133,11 +135,27 @@ function plugin_informeglpi_install(): bool
         'prepared_by_users_id' => ['integer', ['value' => 0]],
         'reviewer_users_id' => ['integer', ['value' => 0]],
         'subject' => ['string', ['value' => 'Informe técnico del estado actual de ítems de Propiedad, Planta y Equipo.']],
+        'current_cycle' => ['integer', ['value' => 1]],
     ];
     foreach ($newFields as $field => [$type, $options]) {
         if ($DB->tableExists($reportTable) && !$DB->fieldExists($reportTable, $field)) {
             $migration->addField($reportTable, $field, $type, $options);
         }
+    }
+
+    // Preserve prior signatures and evidence by review cycle; never overwrite signed attempts.
+    $signatureTable = 'glpi_plugin_informeglopi_signatures';
+    if ($DB->tableExists($signatureTable)) {
+        if (!$DB->fieldExists($signatureTable, 'cycle_number')) {
+            $migration->addField($signatureTable, 'cycle_number', 'integer', ['value' => 1]);
+        }
+        if (method_exists($DB, 'indexExists') && $DB->indexExists($signatureTable, 'unicity_report_signature')) {
+            $migration->dropKey($signatureTable, 'unicity_report_signature');
+        }
+    }
+    $evidenceTable = 'glpi_plugin_informeglopi_evidences';
+    if ($DB->tableExists($evidenceTable) && !$DB->fieldExists($evidenceTable, 'cycle_number')) {
+        $migration->addField($evidenceTable, 'cycle_number', 'integer', ['value' => 1]);
     }
 
     // Workflow states such as pending_supervisor_signature require more than 24 characters.
