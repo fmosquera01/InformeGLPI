@@ -1,3 +1,10 @@
+## 0.5.105
+
+- Introduce review cycles for technical reports: supervisor returns preserve prior signatures as audit history while starting a new editable cycle.
+- Store signatures and evidence by cycle so a new technical signature never overwrites the previous signature or mixes photographs from earlier correction rounds.
+- Refresh the registered asset snapshot from the current GLPI inventory when the technician saves a returned report; the next signed cycle uses that refreshed snapshot.
+- Restrict PDF generation to the signatures and evidence of the active cycle.
+
 ## 0.5.104
 - Corrige la resolución del tipo de activo en el PDF: cada clase consulta exclusivamente su catálogo correspondiente, evitando confusiones entre IDs coincidentes.
 - El PDF institucional utiliza el snapshot capturado al firmar el técnico y deja de refrescar Tipo y Modelo desde el inventario actual.
