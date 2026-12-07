@@ -538,17 +538,20 @@ final class ReportTab extends CommonGLPI
             || !\Session::haveAccessToEntity((int) ($report->fields['entities_id'] ?? -1), (bool) ($report->fields['is_recursive'] ?? false))) {
             \Html::displayRightError();
         }
-        $item = null;
-        if (!$isManualPhone) {
-            $item = new $itemtype();
-            if (!$item->getFromDB($itemsId) || !$item->can($itemsId, READ)) {
-                \Html::displayRightError();
-            }
-        }
         $userId = (int) \Session::getLoginUserID();
         $reportStatus = (string) ($report->fields['status'] ?? '');
         $isEditable = in_array($reportStatus, ['draft', 'returned_for_correction'], true)
             && $userId === (int) ($report->fields['prepared_by_users_id'] ?? 0);
+        $item = null;
+        if (!$isManualPhone) {
+            $candidate = new $itemtype();
+            if ($candidate->getFromDB($itemsId) && $candidate->can($itemsId, READ)) {
+                $item = $candidate;
+            } elseif ($isEditable) {
+                \Html::displayRightError();
+            }
+            // A signed/finalized report remains readable from its snapshot even if the GLPI asset was deleted.
+        }
 
         self::renderStyles();
         if ($reportStatus === 'finalized' && (string) ($_GET['pdf_created'] ?? '') === '1') {
@@ -568,8 +571,10 @@ final class ReportTab extends CommonGLPI
             echo "<a class='btn btn-outline-secondary btn-sm' href='/plugins/informeglpi/front/report-finalized.php'>← " . self::e(__('Regresar a finalizados','informeglpi')) . "</a></div>";
         } elseif ($isManualPhone) {
             echo "<a class='btn btn-outline-secondary btn-sm' href='/plugins/informeglpi/front/manual-phone.php'>" . self::e(__('Volver a celulares no registrados', 'informeglpi')) . "</a></div>";
-        } else {
+        } elseif ($item !== null) {
             echo "<a class='btn btn-outline-secondary btn-sm' href='" . self::e($item->getFormURLWithID($itemsId)) . "'>" . self::e(__('Volver al activo', 'informeglpi')) . "</a></div>";
+        } else {
+            echo "<a class='btn btn-outline-secondary btn-sm' href='/plugins/informeglpi/front/report-finalized.php'>" . self::e(__('Volver a informes', 'informeglpi')) . "</a></div>";
         }
         echo "<div class='ig-edit-paper ig-report-form border rounded p-3'>";
         if (!$isEditable) self::renderDocumentHeader((string)($report->fields['report_number'] ?? ''));
