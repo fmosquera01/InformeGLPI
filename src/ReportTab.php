@@ -594,11 +594,17 @@ final class ReportTab extends CommonGLPI
             }
             $assetHtml = self::renderManualPhoneInformation($manualValues, true);
         } else {
-            // Always show current inventory data from GLPI; do not write anything back to the asset.
-            $liveSnapshot = AssetSnapshotBuilder::build($item);
-            $liveFields = is_array($liveSnapshot['fields'] ?? null) ? $liveSnapshot['fields'] : [];
-            $liveComponents = is_array($liveSnapshot['components'] ?? null) ? $liveSnapshot['components'] : [];
-            $assetHtml = self::renderAssetInformation($itemtype, $liveFields, $liveComponents, (string) ($report->fields['book_value'] ?? ''));
+            if ($isEditable) {
+                // En borradores y devoluciones se muestra el inventario actual para corregirlo antes de firmar.
+                $liveSnapshot = AssetSnapshotBuilder::build($item);
+                $displayFields = is_array($liveSnapshot['fields'] ?? null) ? $liveSnapshot['fields'] : [];
+                $displayComponents = is_array($liveSnapshot['components'] ?? null) ? $liveSnapshot['components'] : [];
+            } else {
+                // Desde la firma técnica se conserva y muestra el snapshot histórico.
+                $displayFields = $assetFields;
+                $displayComponents = is_array($snapshot['components'] ?? null) ? $snapshot['components'] : [];
+            }
+            $assetHtml = self::renderAssetInformation($itemtype, $displayFields, $displayComponents, (string) ($report->fields['book_value'] ?? ''));
         }
         if ($isEditable) {
             if ($reportStatus === 'returned_for_correction') {
