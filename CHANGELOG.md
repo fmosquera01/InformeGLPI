@@ -1,3 +1,8 @@
+## 0.5.104
+- Corrige la resolución del tipo de activo en el PDF: cada clase consulta exclusivamente su catálogo correspondiente, evitando confusiones entre IDs coincidentes.
+- El PDF institucional utiliza el snapshot capturado al firmar el técnico y deja de refrescar Tipo y Modelo desde el inventario actual.
+- La consulta de informes firmados muestra los datos históricos del activo; borradores y devoluciones continúan mostrando el inventario actual para permitir correcciones antes de firmar.
+
 ## 0.5.93
 - Al firmar el supervisor, genera automáticamente el PDF institucional y finaliza el informe en la misma operación.
 - Muestra una ventana de confirmación con acceso directo al PDF después de generarlo.
