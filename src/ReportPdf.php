@@ -53,24 +53,8 @@ final class ReportPdf
         $snapshot = json_decode((string) $fields['asset_snapshot'], true);
         $snapshot = is_array($snapshot) ? $snapshot : [];
         $assetFields = is_array($snapshot['fields'] ?? null) ? $snapshot['fields'] : [];
-        // Refresh shared Asset Definition references at PDF time as well, so
-        // reports created before this fix can still resolve their type/model.
-        $snapshotItemtype = (string) ($snapshot['itemtype'] ?? $fields['itemtype'] ?? '');
-        $snapshotItemsId = (int) ($snapshot['items_id'] ?? $fields['items_id'] ?? 0);
-        if ($snapshotItemsId > 0
-            && (isset($snapshot['asset_definition']) || str_starts_with($snapshotItemtype, 'Glpi\\CustomAsset\\'))
-            && $DB->tableExists('glpi_assets_assets')) {
-            foreach ($DB->request([
-                'SELECT' => ['assets_assettypes_id', 'assets_assetmodels_id'],
-                'FROM' => 'glpi_assets_assets',
-                'WHERE' => ['id' => $snapshotItemsId],
-                'LIMIT' => 1,
-            ]) as $assetCommonFields) {
-                $assetFields['assets_assettypes_id'] = $assetCommonFields['assets_assettypes_id'] ?? 0;
-                $assetFields['assets_assetmodels_id'] = $assetCommonFields['assets_assetmodels_id'] ?? 0;
-                break;
-            }
-        }
+        // El PDF usa exclusivamente el snapshot capturado al firmar el técnico.
+        // Nunca se consulta el inventario actual aquí: el documento firmado es histórico.
         $evidences = [];
         foreach ($DB->request([
             'SELECT' => ['file_path', 'sha256', 'mime_type', 'caption', 'original_name'],
@@ -438,13 +422,16 @@ final class ReportPdf
             }
             return '';
         };
-        $assetType = $itemType === 'ManualCellphone' ? 'CELULAR' : $get($asset, ['assets_assettypes_id','computertypes_id','phonestypes_id','monitortypes_id','TIPO']);
+        $isAssetDefinition = isset($snapshot['asset_definition']) || str_starts_with($itemType, 'Glpi\\CustomAsset\\');
+        $shortName = $itemType !== '' ? (new \\ReflectionClass($itemType))->getShortName() : '';
+        $typeField = $isAssetDefinition ? 'assets_assettypes_id' : strtolower($shortName) . 'types_id';
+        $assetType = $itemType === 'ManualCellphone' ? 'CELULAR' : $get($asset, [$typeField, 'TIPO']);
         if ($assetType !== '' && ctype_digit($assetType)) {
-            foreach (['glpi_assets_assettypes','ComputerType','PhoneType','MonitorType'] as $class) {
-                $table = str_starts_with($class, 'glpi_') ? $class : (class_exists($class) ? $class::getTable() : '');
-                if ($table === '') { continue; }
-                $name = (string) \Dropdown::getDropdownName($table, (int) $assetType);
-                if ($name !== '') { $assetType = $name; break; }
+            $typeClass = $shortName . 'Type';
+            $typeTable = $isAssetDefinition ? 'glpi_assets_assettypes' : (class_exists($typeClass) ? $typeClass::getTable() : '');
+            if ($typeTable !== '') {
+                $resolvedType = (string) \\Dropdown::getDropdownName($typeTable, (int) $assetType);
+                if ($resolvedType !== '') $assetType = $resolvedType;
             }
         }
         if ($assetType === '') $assetType = strtoupper(str_replace(['Glpi\\Asset\\', '_'], ['', ' '], $itemType));
