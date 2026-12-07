@@ -33,11 +33,12 @@ final class ReportPdf
             throw new RuntimeException(__('La biblioteca TCPDF no está disponible en esta instalación de GLPI.', 'informeglpi'));
         }
 
+        $cycle = max(1, (int) ($fields['current_cycle'] ?? 1));
         $signatures = [];
         foreach ($DB->request([
             'SELECT' => ['signature_type', 'signature_path', 'signature_sha256', 'signed_at', 'users_id'],
             'FROM' => 'glpi_plugin_informeglopi_signatures',
-            'WHERE' => ['reports_id' => $reportId],
+            'WHERE' => ['reports_id' => $reportId, 'cycle_number' => $cycle],
         ]) as $row) {
             $path = self::privatePath((string) $row['signature_path']);
             $bytes = file_get_contents($path);
@@ -59,7 +60,7 @@ final class ReportPdf
         foreach ($DB->request([
             'SELECT' => ['file_path', 'sha256', 'mime_type', 'caption', 'original_name'],
             'FROM' => 'glpi_plugin_informeglopi_evidences',
-            'WHERE' => ['reports_id' => $reportId],
+            'WHERE' => ['reports_id' => $reportId, 'cycle_number' => $cycle],
             'ORDER' => ['id ASC'],
         ]) as $row) {
             $path = self::privatePath((string) $row['file_path']);
