@@ -22,6 +22,7 @@ final class ReportPdf
             throw new RuntimeException(__('No se encontró el informe.', 'informeglpi'));
         }
         $fields = $report->fields;
+        ReportIntegrity::assertUnchanged($reportId, $fields);
         $userId = (int) Session::getLoginUserID();
         if ((string) ($fields['status'] ?? '') !== 'approved_pending_pdf'
             || $userId !== (int) ($fields['reviewer_users_id'] ?? 0)

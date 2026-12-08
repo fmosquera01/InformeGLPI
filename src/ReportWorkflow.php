@@ -50,22 +50,18 @@ final class ReportWorkflow
             $nextStatus = 'approved_pending_pdf';
         }
 
+        $documentFingerprint = null;
         if ($type === 'technical') {
             $missing = ReportService::getMissingFields($reportId);
             if ($missing !== []) {
                 throw new RuntimeException(__('No se puede firmar. Complete los siguientes campos antes de continuar:', 'informeglpi') . "\n• " . implode("\n• ", $missing));
             }
-            // Capture the current GLPI inventory values at the moment of signature.
-            if ((string) ($report->fields['itemtype'] ?? '') !== 'ManualCellphone') {
-                $itemtype = (string) $report->fields['itemtype'];
-                $item = new $itemtype();
-                if (!$item->getFromDB((int) $report->fields['items_id'])) {
-                    throw new RuntimeException(__('No se pudo volver a consultar el activo en GLPI.', 'informeglpi'));
-                }
-                $DB->update('glpi_plugin_informeglopi_reports', [
-                    'asset_snapshot' => json_encode(AssetSnapshotBuilder::build($item), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-                ], ['id' => $reportId, 'status' => 'draft']);
-            }
+            // Snapshot data is captured at creation or after a return for correction.
+            // Never refresh it at signature time: the technician signs what was shown.
+            $documentFingerprint = ReportIntegrity::fingerprint($report->fields);
+        } else {
+            // The supervisor must approve the exact content signed by the technician.
+            ReportIntegrity::assertUnchanged($reportId, $report->fields);
         }
 
         if ($type === 'technical' && $DB->request([
@@ -115,17 +111,21 @@ final class ReportWorkflow
                 'signed_at' => $signedAt,
             ]);
             $DB->update('glpi_plugin_informeglopi_reports', ['status' => $nextStatus], ['id' => $reportId, 'status' => $status]);
+            $signatureChanges = [
+                'signature_type' => $type,
+                'cycle_number' => $cycle,
+                'signature_sha256' => $hash,
+                'signed_at' => $signedAt,
+            ];
+            if ($type === 'technical') {
+                $signatureChanges['document_sha256'] = $documentFingerprint;
+            }
             $DB->insert('glpi_plugin_informeglopi_history', [
                 'reports_id' => $reportId,
                 'action' => $type . '_signed',
                 'old_status' => $status,
                 'new_status' => $nextStatus,
-                'changes_json' => json_encode([
-                    'signature_type' => $type,
-                    'cycle_number' => $cycle,
-                    'signature_sha256' => $hash,
-                    'signed_at' => $signedAt,
-                ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'changes_json' => json_encode($signatureChanges, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'comment' => $type === 'technical' ? __('Firma técnica autorizada con PIN personal.', 'informeglpi') : __('Aprobación y firma del supervisor autorizada con PIN personal.', 'informeglpi'),
                 'users_id' => $userId,
             ]);

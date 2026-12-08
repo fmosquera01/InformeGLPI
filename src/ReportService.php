@@ -495,37 +495,29 @@ final class ReportService
             $imei = trim((string) ($f['SERIE'] ?? ''));
             if ($imei !== '' && !preg_match('/^[0-9]{14,16}$/', $imei)) $missing[] = 'Activo: IMEI válido (14 a 16 dígitos)';
         } else {
-            if (!class_exists($itemtype)) {
-                $missing[] = 'Tipo de activo';
-            } else {
-                $item = new $itemtype();
-                if (!$item->getFromDB($itemsId)) {
-                    $missing[] = 'Activo registrado en GLPI';
-                } else {
-                    $f = $item->fields;
-                    $short = (new \ReflectionClass($itemtype))->getShortName();
-                    $isCustomAsset = is_a($item, \Glpi\Asset\Asset::class);
-                    $typeField = $isCustomAsset ? 'assets_assettypes_id' : strtolower($short) . 'types_id';
-                    $modelField = $isCustomAsset ? 'assets_assetmodels_id' : strtolower($short) . 'models_id';
-                    $checks = [
-                        'Código de activo' => trim((string) ($f['otherserial'] ?? '')) !== '',
-                        'Tipo de activo' => (int) ($f[$typeField] ?? 0) > 0 || str_contains($itemtype, 'Asset'),
-                        'Marca / fabricante' => (int) ($f['manufacturers_id'] ?? 0) > 0,
-                        'Modelo' => (int) ($f[$modelField] ?? 0) > 0,
-                        'Serie' => trim((string) ($f['serial'] ?? '')) !== '',
-                        'Usuario responsable' => (int) ($f['users_id'] ?? 0) > 0,
-                        'Área / ubicación' => (int) ($f['locations_id'] ?? 0) > 0,
-                    ];
-                    foreach ($checks as $label => $ok) if (!$ok) $missing[] = 'Activo: ' . $label;
-                    $buyDate = '';
-                    if ($DB->tableExists('glpi_infocoms')) {
-                        foreach ($DB->request(['SELECT'=>['buy_date'],'FROM'=>'glpi_infocoms','WHERE'=>['itemtype'=>$itemtype,'items_id'=>$itemsId],'LIMIT'=>1]) as $info) {
-                            $buyDate = trim((string) ($info['buy_date'] ?? ''));
-                            break;
-                        }
-                    }
-                    if ($buyDate === '' || in_array($buyDate, ['0000-00-00','0000-00-00 00:00:00'], true)) $missing[] = 'Activo: Fecha de compra';
-                }
+            // Validate the exact historical asset data shown to the technician.
+            // Do not re-read the live GLPI inventory during the signature process.
+            $snapshot = json_decode((string) ($report->fields['asset_snapshot'] ?? '{}'), true);
+            $f = is_array($snapshot['fields'] ?? null) ? $snapshot['fields'] : [];
+            $short = class_exists($itemtype) ? (new \ReflectionClass($itemtype))->getShortName() : '';
+            $isCustomAsset = isset($snapshot['asset_definition']) || str_starts_with($itemtype, 'Glpi\\CustomAsset\\');
+            $typeField = $isCustomAsset ? 'assets_assettypes_id' : strtolower($short) . 'types_id';
+            $modelField = $isCustomAsset ? 'assets_assetmodels_id' : strtolower($short) . 'models_id';
+            $checks = [
+                'Código de activo' => trim((string) ($f['otherserial'] ?? '')) !== '',
+                'Tipo de activo' => (int) ($f[$typeField] ?? 0) > 0 || $isCustomAsset,
+                'Marca / fabricante' => (int) ($f['manufacturers_id'] ?? 0) > 0,
+                'Modelo' => (int) ($f[$modelField] ?? 0) > 0,
+                'Serie' => trim((string) ($f['serial'] ?? '')) !== '',
+                'Usuario responsable' => (int) ($f['users_id'] ?? 0) > 0,
+                'Área / ubicación' => (int) ($f['locations_id'] ?? 0) > 0,
+            ];
+            foreach ($checks as $label => $ok) {
+                if (!$ok) $missing[] = 'Activo: ' . $label;
+            }
+            $buyDate = trim((string) ($f['date_buy'] ?? ''));
+            if ($buyDate === '' || in_array($buyDate, ['0000-00-00', '0000-00-00 00:00:00'], true)) {
+                $missing[] = 'Activo: Fecha de compra';
             }
         }
         return $missing;
