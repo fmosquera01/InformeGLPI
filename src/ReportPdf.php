@@ -427,12 +427,13 @@ final class ReportPdf
         $isAssetDefinition = isset($snapshot['asset_definition']) || str_starts_with($itemType, 'Glpi\\CustomAsset\\');
         $shortName = ($itemType !== '' && class_exists($itemType)) ? (new \ReflectionClass($itemType))->getShortName() : '';
         $typeField = $isAssetDefinition ? 'assets_assettypes_id' : strtolower($shortName) . 'types_id';
+        $modelField = $isAssetDefinition ? 'assets_assetmodels_id' : strtolower($shortName) . 'models_id';
         $assetType = $itemType === 'ManualCellphone' ? 'CELULAR' : trim((string) ($display['type'] ?? ''));
         if ($assetType === '' && $itemType !== 'ManualCellphone') {
             $typeId = (int) ($asset[$typeField] ?? 0);
             $typeClass = $shortName . 'Type';
             $typeTable = $isAssetDefinition ? 'glpi_assets_assettypes' : (class_exists($typeClass) ? $typeClass::getTable() : '');
-            if ($typeTable !== '' && $typeId > 0) $assetType = (string) \\Dropdown::getDropdownName($typeTable, $typeId);
+            if ($typeTable !== '' && $typeId > 0) $assetType = (string) \Dropdown::getDropdownName($typeTable, $typeId);
         }
         if ($assetType === '') $assetType = strtoupper(str_replace(['Glpi\\Asset\\', '_'], ['', ' '], $itemType));
 
@@ -463,7 +464,7 @@ final class ReportPdf
         $manufacturer = trim((string) ($display['manufacturer'] ?? ''));
         if ($manufacturer === '') {
             $manufacturerId = (int) ($asset['manufacturers_id'] ?? 0);
-            $manufacturer = $manufacturerId > 0 ? (string) \\Dropdown::getDropdownName(\\Manufacturer::getTable(), $manufacturerId) : $get($asset, ['MARCA']);
+            $manufacturer = $manufacturerId > 0 ? (string) \Dropdown::getDropdownName(\Manufacturer::getTable(), $manufacturerId) : $get($asset, ['MARCA']);
         }
         $model = trim((string) ($display['model'] ?? ''));
         if ($model === '') {
@@ -471,7 +472,7 @@ final class ReportPdf
             $modelClass = $shortName . 'Model';
             $modelTable = $isAssetDefinition ? 'glpi_assets_assetmodels' : (class_exists($modelClass) ? $modelClass::getTable() : '');
             $model = $modelTable !== '' && $modelId > 0
-                ? (string) \\Dropdown::getDropdownName($modelTable, $modelId)
+                ? (string) \Dropdown::getDropdownName($modelTable, $modelId)
                 : $get($asset, ['model','MODELO']);
         }
         $y = $row('MARCA:', $manufacturer, $y, 296, false);
@@ -481,8 +482,11 @@ final class ReportPdf
         $responsible = trim((string) ($display['responsible'] ?? ''));
         if ($responsible === '') $responsible = $responsibleId > 0 ? getUserName($responsibleId) : $get($asset, ['responsible','USUARIO RESPONSABLE']);
         $y = $row('USUARIO RESPONSABLE:', $responsible, $y, 296, true);
-        $location = $get($asset, ['locations_id','area','ÁREA DONDE SE ENCONTRABA EL EQUIPO']);
-        if ($location !== '' && ctype_digit($location)) $location = (string) \Dropdown::getDropdownName(\Location::getTable(), (int) $location);
+        $location = trim((string) ($display['location'] ?? ''));
+        if ($location === '') {
+            $locationId = (int) ($asset['locations_id'] ?? 0);
+            $location = $locationId > 0 ? (string) \Dropdown::getDropdownName(\Location::getTable(), $locationId) : $get($asset, ['area','ÁREA DONDE SE ENCONTRABA EL EQUIPO']);
+        }
         $y = $row('ÁREA DONDE SE ENCONTRABA EL EQUIPO:', $location, $y, 296, false);
 
         $y = $section('INFORMACIÓN TÉCNICA DEL ACTIVO', $y + 7);
