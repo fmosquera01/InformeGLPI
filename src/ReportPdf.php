@@ -417,6 +417,7 @@ final class ReportPdf
 
         // Tipo de activo y datos del snapshot.
         $itemType = (string) ($snapshot['itemtype'] ?? $report['itemtype'] ?? '');
+        $display = is_array($snapshot['display'] ?? null) ? $snapshot['display'] : [];
         $get = static function (array $source, array $keys): string {
             foreach ($keys as $key) {
                 if (isset($source[$key]) && $source[$key] !== '') return trim((string) $source[$key]);
@@ -426,14 +427,12 @@ final class ReportPdf
         $isAssetDefinition = isset($snapshot['asset_definition']) || str_starts_with($itemType, 'Glpi\\CustomAsset\\');
         $shortName = ($itemType !== '' && class_exists($itemType)) ? (new \ReflectionClass($itemType))->getShortName() : '';
         $typeField = $isAssetDefinition ? 'assets_assettypes_id' : strtolower($shortName) . 'types_id';
-        $assetType = $itemType === 'ManualCellphone' ? 'CELULAR' : $get($asset, [$typeField, 'TIPO']);
-        if ($assetType !== '' && ctype_digit($assetType)) {
+        $assetType = $itemType === 'ManualCellphone' ? 'CELULAR' : trim((string) ($display['type'] ?? ''));
+        if ($assetType === '' && $itemType !== 'ManualCellphone') {
+            $typeId = (int) ($asset[$typeField] ?? 0);
             $typeClass = $shortName . 'Type';
             $typeTable = $isAssetDefinition ? 'glpi_assets_assettypes' : (class_exists($typeClass) ? $typeClass::getTable() : '');
-            if ($typeTable !== '') {
-                $resolvedType = (string) \Dropdown::getDropdownName($typeTable, (int) $assetType);
-                if ($resolvedType !== '') $assetType = $resolvedType;
-            }
+            if ($typeTable !== '' && $typeId > 0) $assetType = (string) \\Dropdown::getDropdownName($typeTable, $typeId);
         }
         if ($assetType === '') $assetType = strtoupper(str_replace(['Glpi\\Asset\\', '_'], ['', ' '], $itemType));
 
@@ -461,22 +460,26 @@ final class ReportPdf
         $y = $row('TIPO:', $assetType, $y, 296, false);
         $y = $row('DESCRIPCIÓN DEL ACTIVO:', implode("\n", $descriptionLines), $y, 296, true);
 
-        $manufacturer = $get($asset, ['manufacturers_id','MARCA']);
-        if ($manufacturer !== '' && ctype_digit($manufacturer)) $manufacturer = (string) \Dropdown::getDropdownName(\Manufacturer::getTable(), (int) $manufacturer);
-        $model = $get($asset, ['assets_assetmodels_id','computermodels_id','phonemodels_id','monitormodels_id','model','MODELO']);
-        if ($model !== '' && ctype_digit($model)) {
-            foreach (['glpi_assets_assetmodels','ComputerModel','PhoneModel','MonitorModel'] as $class) {
-                $table = str_starts_with($class, 'glpi_') ? $class : (class_exists($class) ? $class::getTable() : '');
-                if ($table === '') { continue; }
-                $name = (string) \Dropdown::getDropdownName($table, (int) $model);
-                if ($name !== '') { $model = $name; break; }
-            }
+        $manufacturer = trim((string) ($display['manufacturer'] ?? ''));
+        if ($manufacturer === '') {
+            $manufacturerId = (int) ($asset['manufacturers_id'] ?? 0);
+            $manufacturer = $manufacturerId > 0 ? (string) \\Dropdown::getDropdownName(\\Manufacturer::getTable(), $manufacturerId) : $get($asset, ['MARCA']);
+        }
+        $model = trim((string) ($display['model'] ?? ''));
+        if ($model === '') {
+            $modelId = (int) ($asset[$modelField] ?? 0);
+            $modelClass = $shortName . 'Model';
+            $modelTable = $isAssetDefinition ? 'glpi_assets_assetmodels' : (class_exists($modelClass) ? $modelClass::getTable() : '');
+            $model = $modelTable !== '' && $modelId > 0
+                ? (string) \\Dropdown::getDropdownName($modelTable, $modelId)
+                : $get($asset, ['model','MODELO']);
         }
         $y = $row('MARCA:', $manufacturer, $y, 296, false);
         $y = $row('MODELO:', $model, $y, 296, true);
         $y = $row('SERIE:', $get($asset, ['serial','imei','SERIE']), $y, 296, false);
         $responsibleId = (int) ($asset['users_id'] ?? 0);
-        $responsible = $responsibleId > 0 ? getUserName($responsibleId) : $get($asset, ['responsible','USUARIO RESPONSABLE']);
+        $responsible = trim((string) ($display['responsible'] ?? ''));
+        if ($responsible === '') $responsible = $responsibleId > 0 ? getUserName($responsibleId) : $get($asset, ['responsible','USUARIO RESPONSABLE']);
         $y = $row('USUARIO RESPONSABLE:', $responsible, $y, 296, true);
         $location = $get($asset, ['locations_id','area','ÁREA DONDE SE ENCONTRABA EL EQUIPO']);
         if ($location !== '' && ctype_digit($location)) $location = (string) \Dropdown::getDropdownName(\Location::getTable(), (int) $location);
