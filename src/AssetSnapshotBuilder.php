@@ -110,7 +110,7 @@ final class AssetSnapshotBuilder
 
         // Preserve display labels in the historical snapshot. Catalog IDs are scoped
         // to their asset type: PhoneModel #8 is not necessarily ComputerModel #8.
-        $shortName = (new \\ReflectionClass($item))->getShortName();
+        $shortName = (new \ReflectionClass($item))->getShortName();
         $isAssetDefinition = is_a($item, Asset::class);
         $typeField = $isAssetDefinition ? 'assets_assettypes_id' : strtolower($shortName) . 'types_id';
         $modelField = $isAssetDefinition ? 'assets_assetmodels_id' : strtolower($shortName) . 'models_id';
@@ -119,13 +119,13 @@ final class AssetSnapshotBuilder
         $typeTable = $isAssetDefinition ? 'glpi_assets_assettypes' : (class_exists($typeClass) ? $typeClass::getTable() : '');
         $modelTable = $isAssetDefinition ? 'glpi_assets_assetmodels' : (class_exists($modelClass) ? $modelClass::getTable() : '');
         $resolveName = static function (string $table, int $id): string {
-            return $table !== '' && $id > 0 ? (string) \\Dropdown::getDropdownName($table, $id) : '';
+            return $table !== '' && $id > 0 ? (string) \Dropdown::getDropdownName($table, $id) : '';
         };
         $snapshot['display'] = [
             'type' => $resolveName($typeTable, (int) ($fields[$typeField] ?? 0)),
             'model' => $resolveName($modelTable, (int) ($fields[$modelField] ?? 0)),
-            'manufacturer' => $resolveName(\\Manufacturer::getTable(), (int) ($fields['manufacturers_id'] ?? 0)),
-            'location' => $resolveName(\\Location::getTable(), (int) ($fields['locations_id'] ?? 0)),
+            'manufacturer' => $resolveName(\Manufacturer::getTable(), (int) ($fields['manufacturers_id'] ?? 0)),
+            'location' => $resolveName(\Location::getTable(), (int) ($fields['locations_id'] ?? 0)),
             'responsible' => (int) ($fields['users_id'] ?? 0) > 0 ? getUserName((int) $fields['users_id']) : '',
         ];
 
