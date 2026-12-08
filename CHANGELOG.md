@@ -1,10 +1,10 @@
-## 0.5.106
 ## 0.5.107
 
 - Use the saved asset snapshot for signature validation; do not refresh asset details from live GLPI inventory when the technician signs.
 - Store a SHA-256 fingerprint of the complete report content with the technical signature and verify it before supervisor signature and PDF generation.
 - Keep corrections possible only through the existing return-for-correction cycle, which captures a new snapshot before the next technical signature.
 
+## 0.5.106
 - Store historical display names for asset type, model, manufacturer, location and responsible user inside the asset snapshot.
 - Generate the institutional PDF from those saved labels and resolve legacy snapshots only against the catalog belonging to the report asset type, preventing Phone/Computer catalog ID collisions.
 
