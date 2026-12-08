@@ -1,3 +1,7 @@
+## 0.5.106
+- Store historical display names for asset type, model, manufacturer, location and responsible user inside the asset snapshot.
+- Generate the institutional PDF from those saved labels and resolve legacy snapshots only against the catalog belonging to the report asset type, preventing Phone/Computer catalog ID collisions.
+
 ## 0.5.105
 
 - Introduce review cycles for technical reports: supervisor returns preserve prior signatures as audit history while starting a new editable cycle.
